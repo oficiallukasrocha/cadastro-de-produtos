@@ -1,0 +1,242 @@
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <ctype.h>
+
+#define MAX 100
+#define TAM 50
+
+// Estrutura do produto
+typedef struct {
+  int id;
+  char produto[TAM];
+  char categoria[TAM];
+  float preco;
+  int quantidade;
+  char fornecedor[TAM];
+} Produto;
+
+// Declaração das funções
+void carregar(Produto l[], int *n);
+void salvar(Produto l[], int n);
+void listar(Produto l[], int n);
+void inserir(Produto l[], int *n);
+void alterar(Produto l[], int n);
+void excluir(Produto l[], int *n);
+void buscar(Produto l[], int n, int tipo); // tipo: 0=nome, 1=categoria
+void ordenar(Produto l[], int n, int tipo); // tipo: 0=nomeAZ, 1=nomeZA, 2=precoC, 3=precoD
+void exportarCSV(Produto l[], int n);
+int compara(const char *a, const char *b);
+
+int main() {
+  Produto lista[MAX];
+  int n = 0, op;
+  carregar(lista, &n);
+
+  do {
+    printf("\n=========== CADASTRO DE PRODUTOS ===========\n");
+    printf("1. Listar produtos\n");
+    printf("2. Inserir novo produto\n");
+    printf("3. Alterar produto\n");
+    printf("4. Excluir produto\n");
+    printf("5. Buscar por nome\n");
+    printf("6. Buscar por categoria\n");
+    printf("7. Ordenar por nome (A-Z)\n");
+    printf("8. Ordenar por nome (Z-A)\n");
+    printf("9. Ordenar por preço (menor->maior)\n");
+    printf("10. Ordenar por preço (maior->menor)\n");
+    printf("11. Exportar para CSV\n");
+    printf("0. Sair\n");
+    printf("Escolha uma opção: ");
+    scanf("%d", &op);
+    getchar();
+
+    switch (op) {
+      case 1: listar(lista, n); break;
+      case 2: inserir(lista, &n); break;
+      case 3: alterar(lista, n); break;
+      case 4: excluir(lista, &n); break;
+      case 5: buscar(lista, n, 0); break;
+      case 6: buscar(lista, n, 1); break;
+      case 7: ordenar(lista, n, 0); listar(lista, n); break;
+      case 8: ordenar(lista, n, 1); listar(lista, n); break;
+      case 9: ordenar(lista, n, 2); listar(lista, n); break;
+      case 10: ordenar(lista, n, 3); listar(lista, n); break;
+      case 11: exportarCSV(lista, n); break;
+      case 0: salvar(lista, n); printf("Saindo...\n"); break;
+      default: printf("Opção inválida!\n");
+    }
+  } while (op != 0);
+  return 0;
+}
+
+// Comparação case-insensitive
+int compara(const char *a, const char *b) {
+  while (*a && *b) {
+    int diff = tolower(*a) - tolower(*b);
+    if (diff) return diff;
+    a++; b++;
+  }
+  return tolower(*a) - tolower(*b);
+}
+
+// Carrega arquivo
+void carregar(Produto l[], int *n) {
+  FILE *f = fopen("produtos.txt", "r");
+  if (!f) return;
+  while (*n < MAX && fscanf(f, "%d;%49[^;];%49[^;];%f;%d;%49[^\n]\n",
+    &l[*n].id, l[*n].produto, l[*n].categoria, 
+    &l[*n].preco, &l[*n].quantidade, l[*n].fornecedor) == 6)
+    (*n)++;
+  fclose(f);
+}
+
+// Salva arquivo
+void salvar(Produto l[], int n) {
+  FILE *f = fopen("produtos.txt", "w");
+  if (!f) return;
+  for (int i = 0; i < n; i++)
+    fprintf(f, "%d;%s;%s;%.2f;%d;%s\n", l[i].id, l[i].produto, 
+        l[i].categoria, l[i].preco, l[i].quantidade, l[i].fornecedor);
+  fclose(f);
+}
+
+// Lista produtos
+void listar(Produto l[], int n) {
+  printf("\n-----------------------------------------------------------------------------------------\n");
+  printf("| ID | %-20s | %-15s | %-10s | %-10s | %-15s |\n",
+      "Produto", "Categoria", "Preço(R$)", "Qtd", "Fornecedor");
+  printf("-----------------------------------------------------------------------------------------\n");
+  for (int i = 0; i < n; i++)
+    printf("| %-2d | %-20s | %-15s | R$%-10.2f | %-10d | %-15s |\n",
+        l[i].id, l[i].produto, l[i].categoria,
+        l[i].preco, l[i].quantidade, l[i].fornecedor);
+  printf("-----------------------------------------------------------------------------------------\n");
+}
+
+// Insere produto (gera ID automático e verifica duplicata)
+void inserir(Produto l[], int *n) {
+  Produto p;
+  printf("Nome: "); fgets(p.produto, TAM, stdin); p.produto[strcspn(p.produto, "\n")] = 0;
+
+  // Verifica duplicata
+  for (int i = 0; i < *n; i++)
+    if (compara(l[i].produto, p.produto) == 0) {
+      printf("Erro: Produto já existe!\n");
+      return;
+    }
+
+  printf("Categoria: "); fgets(p.categoria, TAM, stdin); p.categoria[strcspn(p.categoria, "\n")] = 0;
+  printf("Preço: "); scanf("%f", &p.preco); getchar();
+  printf("Quantidade: "); scanf("%d", &p.quantidade); getchar();
+  printf("Fornecedor: "); fgets(p.fornecedor, TAM, stdin); p.fornecedor[strcspn(p.fornecedor, "\n")] = 0;
+
+  // Gera ID automático
+  int maxID = 0;
+  for (int i = 0; i < *n; i++)
+    if (l[i].id > maxID) maxID = l[i].id;
+  p.id = maxID + 1;
+
+  l[*n] = p;
+  (*n)++;
+  salvar(l, *n);
+  printf("Produto inserido! ID = %d\n", p.id);
+}
+
+// Altera produto por ID
+void alterar(Produto l[], int n) {
+  int id;
+  printf("ID do produto: "); scanf("%d", &id); getchar();
+
+  for (int i = 0; i < n; i++) {
+    if (l[i].id == id) {
+      printf("Nome: "); fgets(l[i].produto, TAM, stdin); l[i].produto[strcspn(l[i].produto, "\n")] = 0;
+      printf("Categoria: "); fgets(l[i].categoria, TAM, stdin); l[i].categoria[strcspn(l[i].categoria, "\n")] = 0;
+      printf("Preço: "); scanf("%f", &l[i].preco); getchar();
+      printf("Quantidade: "); scanf("%d", &l[i].quantidade); getchar();
+      printf("Fornecedor: "); fgets(l[i].fornecedor, TAM, stdin); l[i].fornecedor[strcspn(l[i].fornecedor, "\n")] = 0;
+      salvar(l, n);
+      printf("Produto alterado!\n");
+      return;
+    }
+  }
+  printf("ID não encontrado!\n");
+}
+
+// Exclui produto por ID
+void excluir(Produto l[], int *n) {
+  int id, pos = -1;
+  printf("ID a excluir: "); scanf("%d", &id); getchar();
+
+  for (int i = 0; i < *n; i++)
+    if (l[i].id == id) pos = i;
+
+  if (pos == -1) {
+    printf("ID não encontrado!\n");
+    return;
+  }
+
+  for (int i = pos; i < *n - 1; i++)
+    l[i] = l[i + 1];
+  (*n)--;
+  salvar(l, *n);
+  printf("Produto excluído!\n");
+}
+
+// Busca (tipo: 0=nome, 1=categoria)
+void buscar(Produto l[], int n, int tipo) {
+  char busca[TAM], buscaL[TAM], itemL[TAM];
+  printf("Digite o %s: ", tipo ? "categoria" : "nome");
+  fgets(busca, TAM, stdin);
+  busca[strcspn(busca, "\n")] = 0;
+
+  // Converte para lowercase
+  for (int i = 0; busca[i]; i++) buscaL[i] = tolower(busca[i]);
+  buscaL[strlen(busca)] = 0;
+
+  int achou = 0;
+  for (int i = 0; i < n; i++) {
+    char *item = tipo ? l[i].categoria : l[i].produto;
+    for (int j = 0; item[j]; j++) itemL[j] = tolower(item[j]);
+    itemL[strlen(item)] = 0;
+
+    if ((tipo && strcmp(itemL, buscaL) == 0) || (!tipo && strstr(itemL, buscaL))) {
+      if (!achou) printf("\nResultados:\n");
+      printf("%d - %s (R$%.2f)\n", l[i].id, l[i].produto, l[i].preco);
+      achou = 1;
+    }
+  }
+  if (!achou) printf("Nenhum resultado.\n");
+}
+
+// Ordenação Bubble Sort (tipo: 0=nomeAZ, 1=nomeZA, 2=preçoC, 3=preçoD)
+void ordenar(Produto l[], int n, int tipo) {
+  Produto temp;
+  for (int i = 0; i < n - 1; i++) {
+    for (int j = 0; j < n - i - 1; j++) {
+      int troca = 0;
+      if (tipo == 0) troca = compara(l[j].produto, l[j+1].produto) > 0;
+      else if (tipo == 1) troca = compara(l[j].produto, l[j+1].produto) < 0;
+      else if (tipo == 2) troca = l[j].preco > l[j+1].preco;
+      else if (tipo == 3) troca = l[j].preco < l[j+1].preco;
+
+      if (troca) {
+        temp = l[j];
+        l[j] = l[j+1];
+        l[j+1] = temp;
+      }
+    }
+  }
+}
+
+// Exporta para CSV
+void exportarCSV(Produto l[], int n) {
+  FILE *f = fopen("produtos.csv", "w");
+  if (!f) return;
+  fprintf(f, "ID,Produto,Categoria,Preco,Quantidade,Fornecedor\n");
+  for (int i = 0; i < n; i++)
+    fprintf(f, "%d,%s,%s,%.2f,%d,%s\n", l[i].id, l[i].produto, 
+        l[i].categoria, l[i].preco, l[i].quantidade, l[i].fornecedor);
+  fclose(f);
+  printf("Exportado para produtos.csv!\n");
+}
